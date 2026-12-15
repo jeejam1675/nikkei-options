@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f6f8"><title>日経225オプション 計算 V18</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#18212f;background:#f5f6f8}*{box-sizing:border-box}body{margin:0;padding:18px 14px 36px;max-width:680px;margin-inline:auto}.head{margin:4px 2px 18px}h1{font-size:22px;margin:0 0 6px}.sub{color:#657184;font-size:13px}.card{background:white;border:1px solid #e1e5eb;border-radius:14px;padding:16px;margin:12px 0}.card h2{font-size:16px;margin:0 0 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-size:12px;color:#526071;margin-bottom:5px}.field input{width:100%;font-size:17px;padding:11px;border:1px solid #cbd3dd;border-radius:9px;background:white;color:#18212f}.stepper{display:grid;grid-template-columns:44px 1fr 44px;gap:6px;align-items:center}.stepper button{height:44px;border:1px solid #cbd3dd;border-radius:9px;background:#f5f7fa;color:#18212f;font-size:24px;line-height:1}.stepper input{text-align:center;min-width:0}.full{grid-column:1/-1}.btn{width:100%;border:0;border-radius:10px;background:#185abd;color:white;font-size:17px;font-weight:600;padding:14px;margin-top:14px}.result{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#f2f5fa;border-radius:10px;padding:12px}.metric .k{font-size:12px;color:#586579}.metric .v{font-size:25px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}.metric .u{font-size:13px;font-weight:500}.detail{font-size:13px;color:#596579;line-height:1.65;margin-top:12px}.status{font-size:13px;margin-top:10px;color:#17633a}.error{color:#b42318}.note{font-size:12px;color:#657184;line-height:1.6}.foot{font-size:11px;color:#7b8491;margin:16px 3px}
+/* v16: mobile input sizing and overflow fix */
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.field{min-width:0}
+.field input{min-width:0;max-width:100%;width:100%;font-size:16px;padding:10px 8px}
+.stepper{grid-template-columns:36px minmax(0,1fr) 36px;gap:5px;min-width:0}
+.stepper button{width:36px;height:44px;padding:0}
+.stepper input{width:100%;min-width:0;padding:10px 3px;font-size:16px}
+.field input[type="date"]{display:block;width:100%;min-width:0;max-width:100%;font-size:14px;padding:10px 5px}
+@media(max-width:360px){.card{padding:13px}.grid{gap:9px}.field label{font-size:11px}.stepper{grid-template-columns:32px minmax(0,1fr) 32px;gap:4px}.stepper button{width:32px}.stepper input{font-size:15px}.field input[type="date"]{font-size:12px}}
+@media(max-width:420px){#deltaTable{font-size:16px!important}#deltaTable th{font-size:12px!important}#deltaTable td:nth-child(3){font-size:13px!important}}
+</style></head><body>
+<header class="head"><h1>日経225オプション計算 V18</h1><div class="sub">⑤・⑥の発注計算と、③・④の変動率計算</div></header>
+<section class="card" id="result56"><h2>⑤・⑥の計算結果</h2>
+<div class="detail" id="deltaSummary">「⑤・⑥を自動計算」を押すと、想定先物価格とデルタ合計、発注内容を表示するよ。</div>
+<div class="detail" style="margin-top:8px">発注数量は、保有している日経ポジションと反対方向の注文から決済に充当し、残りを新規として表示するよ。価格は高い順。</div>
+<div style="overflow-x:auto;margin-top:8px"><table id="deltaTable" style="border-collapse:collapse;width:100%;font-size:20px;white-space:nowrap"><thead><tr><th style="padding:10px 5px;border-bottom:1px solid #d9dee7;font-size:14px">想定先物価格</th><th style="padding:10px 5px;border-bottom:1px solid #d9dee7;font-size:14px">デルタ合計</th><th style="padding:10px 5px;border-bottom:1px solid #d9dee7;font-size:14px">発注</th><th style="padding:10px 5px;border-bottom:1px solid #d9dee7;font-size:14px">区分</th></tr></thead><tbody id="deltaRows"><tr><td colspan="4" style="padding:8px;color:#657184">まだ計算していません。</td></tr></tbody></table></div>
+<div class="result" style="margin-top:14px">
+<div class="metric"><div class="k">⑤ 選択価格（C2）</div><div class="v" id="fiveResult">—</div><div class="u">円</div></div>
+<div class="metric"><div class="k">⑥ 選択幅（F46）</div><div class="v" id="sixResult">—</div><div class="u">円</div></div>
+</div>
+<div id="resultRiskAlert" class="status" style="margin-top:10px" aria-live="polite">決済アラートは入力後に表示するよ。</div>
+<button class="btn" id="cloudSave" style="margin-top:12px;background:#17633a" disabled>クラウドに保存</button><div id="cloudStatus" class="status" aria-live="polite">未ログイン</div>
+</section>
+
+<section class="card"><button class="btn" id="loadPrev" style="margin-top:0">前日の⑤・⑥を読み込む</button><div id="prevStatus" class="status" aria-live="polite"></div></section>
+<section class="card"><h2>入力項目</h2><p class="note">入力内容と最後の発注結果はこのブラウザに自動保存され、再読み込み後も発注画面を最初に表示するよ。今日の日付だけは起動時に当日の日付へ更新するね。</p><div class="grid">
+<div class="field"><label for="fut">先物価格（C2）・5円刻み</label><div class="stepper"><button type="button" data-target="fut" data-delta="-5" aria-label="先物価格を5円下げる">−</button><input id="fut" type="number" step="5" value="57760"><button type="button" data-target="fut" data-delta="5" aria-label="先物価格を5円上げる">＋</button></div></div>
+<div class="field"><label for="sqDate">SQ日（C7）</label><input id="sqDate" type="date" value="2027-01-08"></div>
+<div class="field"><label for="todayDate">今日の日付（C8）</label><input id="todayDate" type="date"></div>
+<div class="field"><label>残存日数（C9・自動計算）</label><input id="days" type="number" readonly value="26" aria-label="自動計算された残存日数"></div>
+<div class="field"><label for="ck">コール行使価格（C3）・250円刻み</label><div class="stepper"><button type="button" data-target="ck" data-delta="-250" aria-label="コール行使価格を250円下げる">−</button><input id="ck" type="number" step="250" value="61000"><button type="button" data-target="ck" data-delta="250" aria-label="コール行使価格を250円上げる">＋</button></div></div>
+<div class="field"><label for="cp">コール価格（G2）・300円以下は1円／300円超は5円刻み</label><div class="stepper"><button type="button" data-target="cp" data-premium="-1" aria-label="コール価格を下げる">−</button><input id="cp" type="number" step="1" min="0" value="635"><button type="button" data-target="cp" data-premium="1" aria-label="コール価格を上げる">＋</button></div></div>
+<div class="field"><label for="pk">プット行使価格（C5）・250円刻み</label><div class="stepper"><button type="button" data-target="pk" data-delta="-250" aria-label="プット行使価格を250円下げる">−</button><input id="pk" type="number" step="250" value="54000"><button type="button" data-target="pk" data-delta="250" aria-label="プット行使価格を250円上げる">＋</button></div></div>
+<div class="field"><label for="pp">プット価格（G5）・300円以下は1円／300円超は5円刻み</label><div class="stepper"><button type="button" data-target="pp" data-premium="-1" aria-label="プット価格を下げる">−</button><input id="pp" type="number" step="1" min="0" value="975"><button type="button" data-target="pp" data-premium="1" aria-label="プット価格を上げる">＋</button></div></div>
+<div class="field"><label for="rate">短期金利（C10、%）</label><input id="rate" type="number" step="0.01" value="0"></div>
+<div class="field"><label for="basis">年間日数（C11）</label><input id="basis" type="number" step="1" value="360"></div>
+</div><button class="btn" id="calc">変動率を計算</button><div id="status" class="status" aria-live="polite"></div></section>
+
+<section class="card"><h2>前日値・現在の保有数量</h2>
+<div class="grid">
+<div class="field"><label for="prevFive">前日⑤（L44）</label><input id="prevFive" type="number" step="10" value="58560"></div>
+<div class="field"><label for="prevSix">前日⑥（F11）</label><input id="prevSix" type="number" step="10" value="800"></div>
+<div class="field"><label for="callQty">コール保有数量（売りは－）</label><input id="callQty" type="number" step="1" value="-1"></div>
+<div class="field"><label for="putQty">プット保有数量（売りは－）</label><input id="putQty" type="number" step="1" value="-1"></div>
+<div class="field full"><label for="miniQty">日経保有数量（買いは＋、1枚＝0.1）</label><div class="stepper"><button type="button" data-target="miniQty" data-delta="-0.1" aria-label="日経保有数量を0.1減らす">−</button><input id="miniQty" type="number" step="0.1" value="0.1"><button type="button" data-target="miniQty" data-delta="0.1" aria-label="日経保有数量を0.1増やす">＋</button></div></div>
+<div class="field"><label for="openCallPremium">コール初回売値（円）</label><input id="openCallPremium" type="number" min="0" step="1" placeholder="初回売値を入力"></div>
+<div class="field"><label for="openPutPremium">プット初回売値（円）</label><input id="openPutPremium" type="number" min="0" step="1" placeholder="初回売値を入力"></div>
+</div>
+<p class="note">初期値は添付ブックの「27年1月限」シートから入れてあるよ。実際の保有数量や前日⑤・⑥が違う場合は修正してね。数量は売りをマイナス、買いをプラスで入力。なお、元のAutoFiveSixマクロは「ひな形」シートを固定参照する作りなので、この画面では前日値・数量を直接入力して使う方式にしているよ。</p>
+<button class="btn" id="auto56">⑤・⑥を自動計算</button><div id="autoStatus" class="status" aria-live="polite"></div>
+</section>
+
+<section class="card"><h2>変動率・決済アラート</h2><div class="result"><div class="metric"><div class="k">③ コール変動率（IV）</div><div class="v" id="calliv">—</div><div class="u">%</div></div><div class="metric"><div class="k">④ プット変動率（IV）</div><div class="v" id="putiv">—</div><div class="u">%</div></div></div><div class="detail" id="checks">入力後「変動率を計算」を押してね。</div><div class="detail" id="premiumChange">初回売値を入力して変動率を計算すると、現在価格の変化率を表示するよ。</div><div id="riskAlerts" class="status" aria-live="polite">初回売値を入力すると決済条件を監視するよ。</div></section>
+<section class="card" id="cloudCard"><h2>Googleログイン</h2><div id="cloudUser" class="detail">Googleログインして、PC・iPhoneで入力内容を共有できるよ。</div><button class="btn" id="googleLogin" style="margin-top:10px">Googleでログイン</button><p class="note">ログインは基本的に保持されるよ。同期状態は上の⑤・⑥計算結果の近くに表示するね。保存は手動だよ。</p></section>
+<p class="note">計算方式：先物価格を原資産とするBlack-76型のコール／プット理論価格を使い、G2・G5の市場価格に一致する年率変動率を数値的に逆算します。残存日数はC9、年間日数はC11、金利はC10を使用します。</p>
+<p class="note">⑤は前日⑤±1,500円を10円刻みで探索。中央デルタが0.00の候補を選び、内側K/Mから外側J/N・I/O・H/P・G/Qの順で比較。⑥は0円から前日⑥＋1,500円まで10円刻みで探索し、内側0.10/0.10～0.14の優先順位と外側デルタ差で選ぶ。添付ブックのAutoFiveSixマクロに沿ったルールだよ。</p>\n<p class="foot">V18：IV計算は添付ブックのIVCalculatorマクロ、⑤・⑥選択はAutoFiveSixマクロの処理を再現しています。実際の保有数量を入力して結果をExcelと照合してね。</p>
+<script>
+const $=id=>document.getElementById(id);
+function normalCDF(x){
+  const d=0.398942280401433*Math.exp(-x*x/2);
+  const t=1/(1+0.2316419*Math.abs(x));
+  let poly=1.330274429;
+  poly=-1.821255978+t*poly;
+  poly=1.781477937+t*poly;
+  poly=-0.356563782+t*poly;
+  poly=0.31938153+t*poly;
+  let p=1-d*t*poly;
+  if(x<0)p=1-p;
+  return p;
+}
+function excelCDF(x){return 0.5*(1+erf(x/Math.SQRT2));}
+function erf(x){const sign=x<0?-1:1;x=Math.abs(x);const t=1/(1+0.3275911*x);const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return sign*y;}
+function optionPrice(s,k,t,r,sigma,isCall){
+  if(t<=0||sigma<=0||s<=0||k<=0)return 0;
+  const d1=(Math.log(s/k)+(r+sigma*sigma/2)*t)/(sigma*Math.sqrt(t));
+  const d2=d1-sigma*Math.sqrt(t),disc=Math.exp(-r*t);
+  return isCall?disc*(s*normalCDF(d1)-k*normalCDF(d2)):disc*(k*normalCDF(-d2)-s*normalCDF(-d1));
+}
+function solveIV(marketPrice,s,k,t,r,isCall){
+  let lo=0.0001,hi=5,mid=0;
+  for(let i=0;i<200;i++){
+    mid=(lo+hi)/2;
+    const theoretical=optionPrice(s,k,t,r,mid,isCall);
+    if(theoretical>marketPrice)hi=mid;else lo=mid;
+  }
+  return (lo+hi)/2;
+}
+function fmt(x){return (x*100).toFixed(6);}
+function excelRound(x,n=2){const p=10**n;return Math.sign(x||1)*Math.round(Math.abs(x)*p+1e-10)/p;}
+function getInputs(){
+  updateRemainingDays();
+  const F=+$('fut').value,days=+$('days').value,basis=+$('basis').value,r=(+$('rate').value)/100,T=days/basis;
+  if(!(F>0&&+$('ck').value>0&&+$('pk').value>0&&+$('cp').value>=0&&+$('pp').value>=0&&basis>0&&days>0&&T>0))
+    throw Error('先物価格・行使価格・プレミアム・日付・年間日数を確認してね。');
+  const civ=solveIV(+$('cp').value,F,+$('ck').value,T,r,true);
+  const piv=solveIV(+$('pp').value,F,+$('pk').value,T,r,false);
+  return {F,T,r,civ,piv,Kc:+$('ck').value,Kp:+$('pk').value};
+}
+function updateRiskAlerts(){
+  const callBase=+$('openCallPremium').value,putBase=+$('openPutPremium').value;
+  const callNow=+$('cp').value,putNow=+$('pp').value;
+  const rows=[];const alerts=[];
+  if(callBase>0){
+    const pct=(callNow/callBase-1)*100;
+    rows.push(`コール：初回売値 ${callBase}円 → 現在 ${callNow}円（${pct>=0?'+':''}${pct.toFixed(1)}％）`);
+    if(callNow>=callBase*2)alerts.push('コールが初回売値の2倍以上');
+  }else rows.push('コール：初回売値未入力');
+  if(putBase>0){
+    const pct=(putNow/putBase-1)*100;
+    rows.push(`プット：初回売値 ${putBase}円 → 現在 ${putNow}円（${pct>=0?'+':''}${pct.toFixed(1)}％）`);
+    if(putNow>=putBase*2)alerts.push('プットが初回売値の2倍以上');
+  }else rows.push('プット：初回売値未入力');
+  $('premiumChange').textContent=rows.join(' ／ ');
+  try{
+    const x=getInputs(),disc=Math.exp(-x.r*x.T),root=Math.sqrt(x.T);
+    const d1c=(Math.log(x.F/x.Kc)+(x.civ*x.civ/2)*x.T)/(x.civ*root);
+    const d1p=(Math.log(x.F/x.Kp)+(x.piv*x.piv/2)*x.T)/(x.piv*root);
+    const callDelta=disc*excelCDF(d1c),putDelta=disc*(excelCDF(d1p)-1);
+    if(+$('callQty').value<0&&Math.abs(callDelta)>=0.75)alerts.push(`コールのデルタ絶対値が0.75以上（${Math.abs(callDelta).toFixed(2)}）`);
+    if(+$('putQty').value<0&&Math.abs(putDelta)>=0.75)alerts.push(`プットのデルタ絶対値が0.75以上（${Math.abs(putDelta).toFixed(2)}）`);
+  }catch(e){}
+  const callHit=callBase>0&&callNow>=callBase*2;
+  const putHit=putBase>0&&putNow>=putBase*2;
+  const callStatus=callBase>0?(callHit?'コール：決済条件到達':'コール：未到達'):'コール：初回売値未入力';
+  const putStatus=putBase>0?(putHit?'プット：決済条件到達':'プット：未到達'):'プット：初回売値未入力';
+  const deltaHit=alerts.some(a=>a.includes('デルタ絶対値'));
+  const statusText=(alerts.length?'⚠ 決済条件に到達':'現在は決済条件に未到達')+' ／ '+callStatus+' ／ '+putStatus+(deltaHit?' ／ デルタ条件到達':'');
+  $('riskAlerts').textContent=alerts.length?'⚠ 決済条件に到達：'+alerts.join(' ／ '):(!(callBase>0)&&!(putBase>0)?'初回売値を入力すると、プレミアム2倍の決済条件を監視するよ。':'現在は決済条件に達していないよ。');
+  $('riskAlerts').className=alerts.length?'status error':'status';
+  if($('resultRiskAlert')){$('resultRiskAlert').textContent=statusText;$('resultRiskAlert').className=alerts.length?'status error':'status';}
+}
+function calculateIV(showStatus=true){
+  try{
+    const x=getInputs();
+    $('calliv').textContent=fmt(x.civ);$('putiv').textContent=fmt(x.piv);
+    const c=optionPrice(x.F,x.Kc,x.T,x.r,x.civ,true),p=optionPrice(x.F,x.Kp,x.T,x.r,x.piv,false);
+    $('checks').textContent=`理論価格の照合：コール ${c.toFixed(4)}円（G2 ${(+$('cp').value).toFixed(4)}円）／プット ${p.toFixed(4)}円（G5 ${(+$('pp').value).toFixed(4)}円）`;
+    if(showStatus){$('status').textContent='変動率を計算できたよ。';$('status').className='status';}
+    updateRiskAlerts();
+    return x;
+  }catch(e){
+    $('calliv').textContent='—';$('putiv').textContent='—';
+    if(showStatus){$('status').textContent=e.message;$('status').className='status error';}
+    throw e;
+  }
+}
+document.querySelectorAll('.stepper button').forEach(btn=>btn.addEventListener('click',()=>{
+  const input=$(btn.dataset.target),current=Number(input.value)||0;let next;
+  if(btn.dataset.premium){
+    const direction=Number(btn.dataset.premium);
+    const step=(direction>0?current>=300:current>300)?5:1;
+    next=Math.max(0,current+direction*step);
+  }else next=current+Number(btn.dataset.delta);
+  input.value=String(next);input.dispatchEvent(new Event('change',{bubbles:true}));
+}));
+function updateRemainingDays(){
+  const sq=$('sqDate').value,today=$('todayDate').value;
+  if(!sq||!today){$('days').value='';return;}
+  const [sy,sm,sd]=sq.split('-').map(Number),[ty,tm,td]=today.split('-').map(Number);
+  $('days').value=String(Math.round((Date.UTC(sy,sm-1,sd)-Date.UTC(ty,tm-1,td))/86400000));
+}
+function setTodayDefault(){
+  const now=new Date(),y=now.getFullYear(),m=String(now.getMonth()+1).padStart(2,'0'),d=String(now.getDate()).padStart(2,'0');
+  $('todayDate').value=`${y}-${m}-${d}`;updateRemainingDays();
+}
+$('sqDate').addEventListener('change',updateRemainingDays);
+$('todayDate').addEventListener('change',updateRemainingDays);
+$('calc').addEventListener('click',()=>calculateIV(true));
+
+function deltaAt(spot,params){
+  const {T,r,civ,piv,Kc,Kp}=params;
+  const disc=Math.exp(-r*T),root=Math.sqrt(T);
+  const d1c=(Math.log(spot/Kc)+(civ*civ/2)*T)/(civ*root);
+  const d1p=(Math.log(spot/Kp)+(piv*piv/2)*T)/(piv*root);
+  const callDelta=disc*excelCDF(d1c),putDelta=disc*(excelCDF(d1p)-1);
+  return callDelta*(+$('callQty').value)+putDelta*(+$('putQty').value)+(+ $('miniQty').value);
+}
+function deltaGrid(five,width,params){
+  const cols=['G','H','I','J','K','L','M','N','O','P','Q'];
+  return cols.map((col,i)=>{
+    const offset=i-5,spot=five+offset*width;
+    return {col,spot,delta:excelRound(deltaAt(spot,params),2)};
+  });
+}
+function closeEnough(a,b){return Math.abs(a-b)<=1e-7;}
+function preferredInner(a,b){return (a===0.1&&b>=0.1&&b<=0.12)||(b===0.1&&a>=0.1&&a<=0.12);}
+function pairDiffs(grid,from=0){
+  const pairs=[[4,6],[3,7],[2,8],[1,9],[0,10]];
+  return pairs.slice(from).map(([l,r])=>Math.abs(Math.abs(grid[l].delta)-Math.abs(grid[r].delta)));
+}
+function lexBetter(a,b){
+  for(let i=0;i<Math.min(a.length,b.length);i++){
+    if(Math.abs(a[i]-b[i])>1e-7)return a[i]<b[i];
+  }
+  return false;
+}
+function chooseFive(baseFive,baseSix,params){
+  const first=deltaGrid(baseFive,baseSix,params);
+  const innerA=Math.abs(first[4].delta),innerB=Math.abs(first[6].delta);
+  if(excelRound(first[5].delta,2)===0&&preferredInner(innerA,innerB))
+    return {five:baseFive,firstGrid:first,keptPrevious:true};
+  const candidates=[];
+  for(let i=0;i<=300;i++){
+    const five=baseFive-1500+i*10,grid=deltaGrid(five,baseSix,params);
+    if(excelRound(grid[5].delta,2)===0){
+      const a=Math.abs(grid[4].delta),b=Math.abs(grid[6].delta);
+      candidates.push({five,grid,preferred:preferredInner(a,b)});
+    }
+  }
+  if(!candidates.length)throw Error('⑤を探したけれど、中央デルタが0.00になる候補が見つからなかったよ。保有数量・IV・前日⑤を確認してね。');
+  const preferred=candidates.filter(c=>c.preferred),pool=preferred.length?preferred:candidates;
+  pool.sort((a,b)=>{
+    const da=pairDiffs(a.grid),db=pairDiffs(b.grid);
+    if(lexBetter(da,db))return -1;if(lexBetter(db,da))return 1;
+    return Math.abs(a.five-baseFive)-Math.abs(b.five-baseFive);
+  });
+  return {five:pool[0].five,firstGrid:pool[0].grid,keptPrevious:false};
+}
+function chooseSix(five,baseSix,params){
+  const maxWidth=Math.floor((baseSix+1500)/10)*10;
+  const widths=[];for(let w=0;w<=maxWidth;w+=10)widths.push(w);
+  const candidates=widths.map(width=>({width,grid:deltaGrid(five,width,params)}));
+  for(let tier=0;tier<=4;tier++){
+    const target=0.1+tier/100;
+    const pool=candidates.filter(c=>{
+      const a=Math.abs(c.grid[4].delta),b=Math.abs(c.grid[6].delta);
+      return (a===0.1&&b===target)||(b===0.1&&a===target);
+    });
+    if(pool.length){
+      pool.sort((a,b)=>{
+        const da=pairDiffs(a.grid,1),db=pairDiffs(b.grid,1);
+        if(lexBetter(da,db))return -1;if(lexBetter(db,da))return 1;
+        return Math.abs(a.width-baseSix)-Math.abs(b.width-baseSix);
+      });
+      return pool[0];
+    }
+  }
+  const fallback=candidates.filter(c=>{
+    const a=Math.abs(c.grid[4].delta),b=Math.abs(c.grid[6].delta);
+    return (a<0.1||b<0.1)&&a<=0.14&&b<=0.14;
+  });
+  if(!fallback.length)throw Error('⑥を探したけれど、指定条件に合う幅が見つからなかったよ。⑤は選べたけれど、⑥は前日値のままにしてね。');
+  fallback.sort((a,b)=>{
+    const fa=Math.min(Math.abs(a.grid[4].delta),Math.abs(a.grid[6].delta));
+    const fb=Math.min(Math.abs(b.grid[4].delta),Math.abs(b.grid[6].delta));
+    if(Math.abs(fa-fb)>1e-7)return fb-fa;
+    const da=pairDiffs(a.grid,1),db=pairDiffs(b.grid,1);
+    if(lexBetter(da,db))return -1;if(lexBetter(db,da))return 1;
+    return Math.abs(a.width-baseSix)-Math.abs(b.width-baseSix);
+  });
+  return fallback[0];
+}
+function renderOrders(grid){
+  const orders={};
+  for(let i=0;i<10;i++){
+    const left=grid[i],right=grid[i+1];
+    const diff=i<5
+      ? excelRound(right.delta,1)-excelRound(left.delta,1)
+      : excelRound(left.delta,1)-excelRound(right.delta,1);
+    const qty=Math.abs(diff);
+    orders[i<5?i:i+1]={qty,side:Math.abs(diff)<1e-10?'none':(diff<0?'sell':'buy')};
+  }
+  // Existing long Nikkei quantity is closed by sells; existing short quantity by buys.
+  // Allocate the held quantity to the first matching orders, starting from the highest futures price.
+  let closeRemaining=Math.abs(+$('miniQty').value||0);
+  const closeSide=(+$('miniQty').value||0)>0?'sell':((+$('miniQty').value||0)<0?'buy':'none');
+  const rowHtml=[];
+  for(let i=grid.length-1;i>=0;i--){
+    const x=grid[i],o=orders[i]||{qty:0,side:'none'};
+    let orderText='―',color='#9aa3af',classText='―',classBg='transparent',classColor='#9aa3af';
+    if(i===5){rowHtml.push(`<tr style="background:#f3f6fb"><td style="padding:12px 5px;border-bottom:1px solid #d9dee7;text-align:right;font-weight:800;font-size:21px">${x.spot.toLocaleString('ja-JP')}円</td><td style="padding:12px 5px;border-bottom:1px solid #d9dee7;text-align:right;font-size:22px;font-weight:800">${x.delta.toFixed(2)}</td><td style="padding:12px 5px;border-bottom:1px solid #d9dee7;text-align:center"></td><td style="padding:8px 5px;border-bottom:1px solid #d9dee7;text-align:center"></td></tr>`);continue;}
+    if(o.side!=='none'&&o.qty>1e-9){
+      let closing=0;
+      if(o.side===closeSide&&closeRemaining>1e-9){closing=Math.min(o.qty,closeRemaining);closeRemaining-=closing;}
+      const opening=Math.max(0,o.qty-closing);
+      const sideLabel=o.side==='sell'?'売り':'買い';
+      orderText=`${sideLabel} ${o.qty.toFixed(1)}`;
+      const tags=[];
+      if(closing>1e-9)tags.push(`決済 ${closing.toFixed(1)}`);
+      if(opening>1e-9)tags.push(`新規 ${opening.toFixed(1)}`);
+      classText=tags.join('／');
+      if(closing>1e-9){classBg='#fff0e8';classColor='#b54708';}
+      else {classBg='#eaf3ff';classColor='#1756a9';}
+      if(closing>1e-9&&opening>1e-9){classBg='#fff7e6';classColor='#8a4b08';}
+      color=o.side==='buy'?'#17633a':'#b42318';
+    }
+    rowHtml.push(`<tr><td style="padding:12px 5px;border-bottom:1px solid #edf0f4;text-align:right;font-weight:700;font-size:21px;font-variant-numeric:tabular-nums">${x.spot.toLocaleString('ja-JP')}円</td><td style="padding:12px 5px;border-bottom:1px solid #edf0f4;text-align:right;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums">${x.delta.toFixed(2)}</td><td style="padding:12px 5px;border-bottom:1px solid #edf0f4;text-align:center;font-size:16px;font-weight:800;color:${color}">${orderText}</td><td style="padding:8px 5px;border-bottom:1px solid #edf0f4;text-align:center"><span style="display:inline-block;padding:5px 7px;border-radius:7px;background:${classBg};color:${classColor};font-size:12px;font-weight:800">${classText}</span></td></tr>`);
+  }
+  $('deltaRows').innerHTML=rowHtml.join('');
+}
+const INPUT_STATE_KEY='nikkeiOptionsInputs_v1';
+const PERSISTED_INPUT_IDS=['fut','sqDate','todayDate','ck','cp','pk','pp','rate','basis','prevFive','prevSix','callQty','putQty','miniQty','openCallPremium','openPutPremium'];
+function saveInputState(){
+  try{
+    const state={};
+    PERSISTED_INPUT_IDS.forEach(id=>state[id]=$(id).value);
+    localStorage.setItem(INPUT_STATE_KEY,JSON.stringify(state));
+  }catch(e){}
+}
+function restoreInputState(){
+  try{
+    const raw=localStorage.getItem(INPUT_STATE_KEY);
+    if(!raw)return false;
+    const state=JSON.parse(raw);
+    PERSISTED_INPUT_IDS.forEach(id=>{
+      if(Object.prototype.hasOwnProperty.call(state,id)&&state[id]!==null)
+        $(id).value=String(state[id]);
+    });
+    return true;
+  }catch(e){return false;}
+}
+function saveLatest56(five,six){
+  try{localStorage.setItem('nikkeiOptionsPrevious56',JSON.stringify({five,six,savedAt:new Date().toISOString()}));
+    localStorage.setItem('nikkeiOptionsLatestResult_v1',JSON.stringify({fiveText:$('fiveResult').textContent,sixText:$('sixResult').textContent,summary:$('deltaSummary').textContent,rows:$('deltaRows').innerHTML,autoStatus:$('autoStatus').textContent,autoClass:$('autoStatus').className}));
+  }catch(e){}
+  saveInputState();
+}
+function restoreLatestResult(){
+  try{const v=JSON.parse(localStorage.getItem('nikkeiOptionsLatestResult_v1')||'null');if(!v||!v.rows)return false;
+    $('fiveResult').textContent=v.fiveText||'—';$('sixResult').textContent=v.sixText||'—';$('deltaSummary').textContent=v.summary||'';$('deltaRows').innerHTML=v.rows;$('autoStatus').textContent=v.autoStatus||'前回の計算結果を復元したよ。';$('autoStatus').className=v.autoClass||'status';return true;
+  }catch(e){return false;}
+}
+function loadPrevious56(){
+  const status=$('prevStatus');
+  try{
+    const raw=localStorage.getItem('nikkeiOptionsPrevious56');
+    if(!raw){status.textContent='保存された前日の⑤・⑥はまだないよ。初回は手入力してね。';status.className='status';return;}
+    const v=JSON.parse(raw);
+    if(!(Number(v.five)>0&&Number(v.six)>0))throw Error();
+    $('prevFive').value=v.five;$('prevSix').value=v.six;
+    status.textContent=`前回保存した⑤ ${Number(v.five).toLocaleString('ja-JP')}円・⑥ ${Number(v.six).toLocaleString('ja-JP')}円を入力したよ。`;
+    status.className='status';
+  }catch(e){status.textContent='保存データを読み込めなかったよ。前日値を手入力してね。';status.className='status error';}
+}
+
+function runAuto56(){
+  try{
+    const params=calculateIV(false);
+    const baseFive=+$('prevFive').value,baseSix=+$('prevSix').value;
+    if(!(baseFive>0&&baseSix>0))throw Error('前日⑤（L44）と前日⑥（F11）は正の数値を入力してね。');
+    if(![+$('callQty').value,+$('putQty').value,+$('miniQty').value].every(Number.isFinite))
+      throw Error('保有数量を確認してね。');
+    if(+$('callQty').value===0&&+$('putQty').value===0&&+$('miniQty').value===0)
+      throw Error('保有数量がすべて0だよ。現在の保有数量を入力してね。');
+    const fiveChoice=chooseFive(baseFive,baseSix,params);
+    $('fiveResult').textContent=fiveChoice.five.toLocaleString('ja-JP');
+    let sixChoice;
+    try{
+      sixChoice=fiveChoice.keptPrevious
+        ? {width:baseSix,grid:fiveChoice.firstGrid}
+        : chooseSix(fiveChoice.five,baseSix,params);
+    }catch(sixError){
+      sixChoice={width:baseSix,grid:deltaGrid(fiveChoice.five,baseSix,params)};
+      $('sixResult').textContent=baseSix.toLocaleString('ja-JP');
+      $('deltaSummary').textContent=`⑤は選択できたよ。⑥は条件に合う幅がなかったため、前日値を維持。中央デルタ L47：${sixChoice.grid[5].delta.toFixed(2)} ／ 内側 K47：${sixChoice.grid[4].delta.toFixed(2)}、M47：${sixChoice.grid[6].delta.toFixed(2)}。`;
+      renderOrders(sixChoice.grid);
+      $('autoStatus').textContent=sixError.message;$('autoStatus').className='status error';
+      saveLatest56(fiveChoice.five,sixChoice.width);
+      $('result56').scrollIntoView({behavior:'smooth',block:'start'});return;
+    }
+    const grid=sixChoice.grid;
+    $('sixResult').textContent=sixChoice.width.toLocaleString('ja-JP');
+    $('deltaSummary').textContent=`中央デルタ L47：${grid[5].delta.toFixed(2)} ／ 内側 K47：${grid[4].delta.toFixed(2)}、M47：${grid[6].delta.toFixed(2)}。${fiveChoice.keptPrevious?'前日⑤・⑥の条件を満たしたため、そのまま採用。':'前日値では条件を満たさなかったため、Excelの探索ルールで選択。'}`;
+    renderOrders(grid);
+    $('autoStatus').textContent='⑤・⑥を計算できたよ。';
+    $('autoStatus').className='status';
+    saveLatest56(fiveChoice.five,sixChoice.width);
+    $('result56').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){
+    $('fiveResult').textContent='—';$('sixResult').textContent='—';
+    $('autoStatus').textContent=e.message;$('autoStatus').className='status error';
+  }
+}
+$('auto56').addEventListener('click',runAuto56);
+$('loadPrev').addEventListener('click',()=>{
+  loadPrevious56();
+  saveInputState();
+});
+PERSISTED_INPUT_IDS.forEach(id=>{
+  $(id).addEventListener('input',saveInputState);
+  $(id).addEventListener('change',saveInputState);
+});
+restoreInputState();
+setTodayDefault();
+restoreLatestResult();
+PERSISTED_INPUT_IDS.forEach(id=>{
+  $(id).addEventListener('input',()=>{if(['fut','sqDate','todayDate','ck','cp','pk','pp','rate','basis','callQty','putQty','openCallPremium','openPutPremium'].includes(id))updateRiskAlerts();});
+  $(id).addEventListener('change',()=>{if(['fut','sqDate','todayDate','ck','cp','pk','pp','rate','basis','callQty','putQty','openCallPremium','openPutPremium'].includes(id))updateRiskAlerts();});
+});
+saveInputState();
+calculateIV(false);
+updateRiskAlerts();
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyAtyc5JTsagif9exje71lYOClm_ofhz69s",
+  authDomain: "nikkei-options-sync.firebaseapp.com",
+  projectId: "nikkei-options-sync",
+  storageBucket: "nikkei-options-sync.firebasestorage.app",
+  messagingSenderId: "362384343897",
+  appId: "1:362384343897:web:81647e29f45e7f2c638248"
+};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),provider=new GoogleAuthProvider();
+const cloudStatus=document.getElementById('cloudStatus'),loginBtn=document.getElementById('googleLogin'),saveBtn=document.getElementById('cloudSave'),userLabel=document.getElementById('cloudUser');
+const ids=['fut','sqDate','todayDate','ck','cp','pk','pp','rate','basis','prevFive','prevSix','callQty','putQty','miniQty','openCallPremium','openPutPremium'];
+let currentUser=null,cloudReady=false;
+function status(msg,isError=false){cloudStatus.textContent=msg;cloudStatus.className=isError?'status error':'status';}
+function docRef(uid){return doc(db,'users',uid,'appState','main');}
+function capture(){const fields={};ids.forEach(id=>fields[id]=document.getElementById(id)?.value??'');return {fields,local:{inputs:localStorage.getItem('nikkeiOptionsInputs_v1'),previous56:localStorage.getItem('nikkeiOptionsPrevious56'),latestResult:localStorage.getItem('nikkeiOptionsLatestResult_v1')},savedAtClient:new Date().toISOString()};}
+function apply(data){
+  if(data?.fields) ids.forEach(id=>{if(Object.prototype.hasOwnProperty.call(data.fields,id))document.getElementById(id).value=String(data.fields[id]??'');});
+  if(data?.local){const map={inputs:'nikkeiOptionsInputs_v1',previous56:'nikkeiOptionsPrevious56',latestResult:'nikkeiOptionsLatestResult_v1'};for(const [k,v] of Object.entries(map)){if(data.local[k]!==undefined&&data.local[k]!==null)localStorage.setItem(v,data.local[k]);}}
+  if(typeof window.restoreInputState==='function')window.restoreInputState();
+  if(typeof window.setTodayDefault==='function')window.setTodayDefault();
+  if(typeof window.restoreLatestResult==='function')window.restoreLatestResult();
+  if(typeof window.updateRiskAlerts==='function')window.updateRiskAlerts();
+  if(typeof window.calculateIV==='function'){try{window.calculateIV(false);}catch(e){}}
+}
+async function loadCloud(user){
+  cloudReady=false;saveBtn.disabled=true;status('クラウドのデータを確認中…');
+  try{const snap=await getDoc(docRef(user.uid));
+    if(snap.exists()){apply(snap.data());cloudReady=true;saveBtn.disabled=false;status('クラウドのデータを読み込んだよ。');}
+    else{cloudReady=true;saveBtn.disabled=false;status('クラウドにデータはまだないよ。今の端末の内容を確認してから「クラウドに保存」を押してね。');}
+  }catch(e){status('読み込みに失敗：'+(e.code||e.message),true);}
+}
+loginBtn.addEventListener('click',async()=>{try{status('Googleログイン中…');try{await signInWithPopup(auth,provider);}catch(popupError){if(popupError.code==='auth/popup-blocked'||popupError.code==='auth/operation-not-supported-in-this-environment'){status('Googleログイン画面へ移動中…');await signInWithRedirect(auth,provider);return;}throw popupError;}}catch(e){status('ログインに失敗：'+(e.code||e.message),true);}});
+saveBtn.addEventListener('click',async()=>{if(!currentUser||!cloudReady)return;saveBtn.disabled=true;status('クラウドに保存中…');try{await setDoc(docRef(currentUser.uid),{...capture(),updatedAt:serverTimestamp()});status('クラウドに保存したよ。別の端末では再読み込みしてね。');}catch(e){status('保存に失敗：'+(e.code||e.message),true);}finally{saveBtn.disabled=false;}});
+try{await setPersistence(auth,browserLocalPersistence);await getRedirectResult(auth);}catch(e){status('認証の確認に失敗：'+(e.code||e.message),true);}
+onAuthStateChanged(auth,async user=>{currentUser=user;if(user){userLabel.textContent='ログイン中：'+(user.displayName||user.email||'Googleアカウント');loginBtn.textContent='ログイン済み';loginBtn.disabled=true;await loadCloud(user);}else{userLabel.textContent='Googleログインして、PC・iPhoneで入力内容を共有できるよ。';loginBtn.textContent='Googleでログイン';loginBtn.disabled=false;saveBtn.disabled=true;cloudReady=false;status('未ログイン');}});
+</script>
+</body></html>
